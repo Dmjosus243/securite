@@ -18,6 +18,29 @@ bandit : aucun résultat de sévérité haute. pip-audit : 2 vulnérabilités sa
 
 > **Bloquant pour le gel H+20 : SEC-09.** Les identifiants d'événements révèlent la vérité terrain à 100 %.
 
+## Niveau de sécurité : moyen, pas prêt pour le gel
+
+**Verdict.** Le contrôle d'accès est solide : rôles, jetons, WebSocket, SQL et validation humaine N3 ont résisté à toutes nos attaques. En revanche, **l'intégrité des preuves présentées au jury n'est pas garantie**. La vérité terrain fuit par les identifiants (SEC-09), le journal peut être réécrit par un initié (SEC-02), et la configuration hors dev accepte des réglages dangereux (SEC-07, SEC-11 à SEC-14). Tant que SEC-09 est ouvert, le prototype **ne doit pas être gelé**. Une fois SEC-09, SEC-02, SEC-07 et SEC-11 corrigés, le niveau deviendrait **bon pour un prototype de hackathon**.
+
+Ce niveau ne vaut que pour le code livré (API, simulation, base de données, bus). Les agents, la passerelle LLM et le frontend restent à évaluer : ce sont eux qui portent les risques d'injection de prompt et de XSS.
+
+| # | Domaine (checklist §12) | Niveau | Raison |
+|---|---|---|---|
+| 1 | Authentification et autorisation | 🟠 Partiel | Jetons et rôles corrects ; mais `/sim/*` reste actif hors dev (SEC-07) et le secret JWT par défaut est accepté (SEC-11) |
+| 2 | WebSocket | 🟢 Bon | Jeton et origine imposés ; jeton dans l'URL accepté par contrat (SEC-08) |
+| 3 | Injection SQL | 🟢 Bon | Requêtes paramétrées partout ; aucune charge ne passe |
+| 4 | XSS | 🟠 Partiel | Côté API, rien n'est renvoyé dans les erreurs, mais `nosniff` manque (SEC-15) ; frontend non évalué |
+| 5 | Injection de prompt | ⚪ Non évaluable | `backend/agents` et `backend/llm` absents |
+| 6 | Vérité terrain | 🔴 Critique | Fuite par `event_id` (SEC-09) et raccourci par le libellé (SEC-10) |
+| 7 | Intégrité du journal | 🟠 Partiel | Une modification est détectée, mais ni une réécriture complète ni une troncature (SEC-02) |
+| 8 | Empoisonnement de l'Adaptateur | 🟠 Partiel | Les contrôles de l'API tiennent ; l'Adaptateur n'existe pas encore |
+| 9 | Garde-fous métier | 🟠 Partiel | Aucune action N3 sans humain, mais pas de quatre yeux sur les règles (SEC-03), et les démos sont écrites à l'avance (CONF-01) |
+| 10 | Secrets et configuration | 🔴 Faible | Ni `.gitignore` ni `.env.example` ; secret faible, `/docs` exposé et `*` accepté hors dev (SEC-11 à SEC-14) |
+| 11 | Dépendances | 🟠 Partiel | bandit vert ; python-jose vulnérable sans correctif (SEC-06) ; npm et semgrep non lancés |
+| 12 | Désérialisation | 🟢 Bon | Aucun chargeur dangereux ; `core/model.py` encore absent |
+
+Bilan : 3 domaines bons, 6 partiels, 2 faibles ou critiques, 1 non évaluable.
+
 ## Failles
 
 | ID | Gravité | Faille | Preuve | Impact | Correctif proposé | Équipe | Statut |
@@ -175,6 +198,32 @@ security/out/
 - `contracts/CHANGES.md` n'existe pas encore. Les propositions de l'équipe Sécurité attendent dans `security/CONTRACT_PROPOSALS.md`.
 - semgrep, npm et Docker (ZAP) ne sont pas installés sur le poste de test : ces contrôles sont prêts dans `run_all.ps1`.
 
+## Écarts de conformité aux prompts (relecture complète du 18/12/2026)
+
+La relecture ne trouve **aucune erreur de syntaxe** :
+- les 45 fichiers Python compilent ;
+- les contrats et les mocks sont des JSON valides, et `openapi.yaml` décrit 17 routes ;
+- `run_all.ps1` est analysé sans erreur ;
+- la commande de démarrage du §6 fonctionne ;
+- les 7 tests backend passent, avec 91 % de couverture.
+
+Les écarts ci-dessous ne sont pas des failles d'accès. Ils touchent l'honnêteté de la démo ou la « définition de terminé ». Chaque fiche va à l'équipe propriétaire, qui seule peut modifier son code.
+
+| ID | Gravité | Écart | Règle concernée | Preuve | Correctif proposé | Équipe | Statut |
+|---|---|---|---|---|---|---|---|
+| CONF-01 | **Haute** | **Démos écrites à l'avance.** Le scénario `maman-chantal` rejoue `contracts/mocks/live_stream.jsonl`, qui contient déjà `alert.raised` (0,91), `decision.made`, `trace.ready` et `action.executed`, signés `predictor`, `orchestrator`, `tracer` et `resistant`. `diversion` et `holdout` font de même dans `sim/scenarios.py`. Le rappel affiché (1,0) vient de ces alertes. | Prompt général : « N'invente ni […] résultat » ; ARCHITECTURE §4.6 : les mocks servent au frontend | Rejeu de `maman-chantal` : `recall: 1.0`, sans aucun agent branché | Le simulateur ne publie que les événements d'entrée (`sim.swapped`, `session.started`, `tx.created`, `infra.metric`, `verification.answered`). Les alertes et décisions viennent des agents. Garder le mock complet pour `VITE_USE_MOCKS`. | Backend | Ouvert |
+| CONF-02 | Haute | **Pas de mode adaptatif.** `backend/sim/adaptive.py` n'existe pas ; les rounds 1 à 3 rejouent les mêmes paramètres. | Prompt Backend point 5 ; conception §4.5 et §10.1 | `ls backend/sim` ; `FixtureParameters` est figé | `adaptive.py` : à partir du round 2, ajuster montants, délais et nombre de comptes de passage des attaques bloquées. Uniquement des paramètres. | Backend | Ouvert |
+| CONF-03 | Moyenne | **`.env.example` absent.** Les variables `DEMO_VIEWER_PASSWORD`, `DEMO_ANALYST_PASSWORD` et `DEMO_ADMIN_PASSWORD` du script de seed ne sont documentées nulle part. Lié à SEC-12 (pas de `.gitignore`). | ARCHITECTURE §4.7 | Recherche de `.env*` dans le dépôt : aucun fichier | Créer `.env.example` (valeurs vides, `JWT_SECRET=change-me`), avec les ajouts de CP-SEC-06. | Tous (sur accord) | Ouvert |
+| CONF-04 | Moyenne | **Typage incomplet** : environ 50 annotations manquent sur des paramètres ou des retours. Un import est inutilisé (`json` dans `sim/scenarios.py:1`). | Prompt général point 4 : « typage complet », ruff | `ruff check --select ANN,F` | Annoter les fonctions publiques ; supprimer l'import. | Backend | Ouvert |
+| CONF-05 | Moyenne | **Fonctions publiques sans test backend** : `/rules/{id}/approve` (`api/commands.py:97-109`), le 409 d'une décision déjà traitée, `/sim/reset`, `/sim/round` et `db/seed.py` (57 %). | Prompt général : « Chaque fonction publique a un test » | `coverage report -m` | Ajouter ces cas dans `tests/backend/`. Les tests de sécurité SEC-CHK-08 et 09 en couvrent une partie. | Backend | Ouvert |
+| CONF-06 | Basse | **La démo « rejouée à l'identique deux fois » n'a pas de test**, même si elle est déterministe en pratique : les deux rejeux donnent 14 événements identiques. | Prompt Backend, définition de « terminé » | Sonde manuelle | Test : deux rejeux de `maman-chantal` → listes d'événements égales. | Backend | Ouvert |
+| CONF-07 | Basse | **Démo 1 différente du récit du §12.** Le temps pour contenir calculé est de 1 305 s (depuis le SIM swap), alors que le récit annonce « moins de 60 secondes ». Il n'y a qu'un nouveau bénéficiaire au lieu de 3. La SIM est changée à 01:14Z, soit 03:14 à Lubumbashi (UTC+2) au lieu de 02h14. | Conception §11 et §12 | Rejeu de `maman-chantal` : `ttc_s: 1305.0` | Mesurer et annoncer honnêtement la durée de l'alerte à la retenue ; aligner le mock sur le récit. | Backend | Ouvert |
+| CONF-08 | Basse | **Signaux manquants dans l'essaim** : pour ATK-10, aucun « fournisseur connu dont le compte change » (le client est créé avec `known_suppliers=[]`) ; pour ATK-05, aucun « agents utilisateurs automatisés ». | Conception §4.2 | `sim/rounds.py` (`seed_subjects`), `sim/swarm/atk05*.py` | Créer un client entreprise avec ce fournisseur pour ATK-10 ; ajouter une métrique `infra.metric` `automated_user_agents` pour ATK-05. | Backend | Ouvert |
+| CONF-09 | Basse | **Le journal n'est pas où le prévoit le prompt Agents** : il est dans `backend/db/repository.py`, pas dans `backend/core/ledger.py`. La formule de hash est conforme. | Prompt Agents, partie Cœur | Lecture du code | Trancher dans `contracts/CHANGES.md` (fichier encore absent). | Backend + Agents | Ouvert |
+| CONF-10 | Basse | Branche de l'équipe Sécurité nommée `securite`, au lieu de `sec/<sujet>`, à la demande de l'utilisateur. | ARCHITECTURE §3 | `git branch` | Renommer en `sec/campagne-1` si l'équipe le souhaite. | Sécurité | Ouvert |
+
+**Non évaluable à ce jour** : `backend/agents/`, `backend/core/`, `backend/llm/` et `frontend/` ne sont pas livrés. On ne peut donc pas encore vérifier la mention « Prototype Pentanova – données synthétiques », l'interdiction de `dangerouslySetInnerHTML`, ni le bloc `<donnees_non_fiables>`. Le README se limite à un titre.
+
 ## Résumé pour le pitch (provisoire, à figer après les correctifs)
 
 1. Nous avons attaqué notre propre application avec 142 tests automatiques : jetons forgés, injection SQL, WebSocket détourné, journal falsifié, garde-fous N3.
@@ -182,3 +231,5 @@ security/out/
 3. Nous avons trouvé une fuite critique : les identifiants d'événements trahissaient quelles opérations étaient des attaques. Le correctif est proposé et doit passer avant le gel.
 4. Le journal détecte une ligne modifiée ; nous le rendons résistant à une réécriture complète par un initié (HMAC et ancre externe).
 5. Chaque faille a un test qui échoue tant qu'elle existe. La commande `pytest tests/security` vérifie l'ensemble en deux minutes.
+
+> **Avertissement (CONF-01).** Tant que les démos rejouent des alertes écrites à l'avance, leurs chiffres (rappel, montant protégé) ne doivent pas être présentés au jury comme des détections de KENGELA.
