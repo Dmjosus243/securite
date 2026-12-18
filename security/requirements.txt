@@ -1,0 +1,10 @@
+# Outils de l'équipe Sécurité (en plus de backend/requirements.txt).
+# pip install -r pentanova-back_end/backend/requirements.txt -r security/requirements.txt
+pytest>=8,<10
+httpx>=0.28,<1
+pyjwt>=2.10,<3
+jsonschema>=4.23,<5
+bandit>=1.8,<2
+pip-audit>=2.7,<3
+ruff>=0.8
+# semgrep : pip install semgrep (lourd, optionnel) ; ZAP : Docker
