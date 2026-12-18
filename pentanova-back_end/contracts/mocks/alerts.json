@@ -1,0 +1,20 @@
+[
+  {
+    "alert_id": "demo-chantal-alert",
+    "ts": "2026-12-18T01:35:00Z",
+    "target_type": "tx",
+    "target_id": "demo-chantal-tx",
+    "score": 0.91,
+    "signals": [
+      "sim_swap_recent",
+      "nouvel_appareil",
+      "heure_inhabituelle"
+    ],
+    "contributions": {
+      "sim_swap_recent": 0.45,
+      "nouvel_appareil": 0.25,
+      "heure_inhabituelle": 0.1
+    },
+    "csf_tag": "DE.CM"
+  }
+]

@@ -1,0 +1,60 @@
+{
+  "nodes": [
+    {
+      "data": {
+        "id": "demo-chantal",
+        "label": "demo-chantal"
+      }
+    },
+    {
+      "data": {
+        "id": "demo-chantal-beneficiary",
+        "label": "demo-chantal-beneficiary"
+      }
+    },
+    {
+      "data": {
+        "id": "demo-chantal-passage",
+        "label": "demo-chantal-passage"
+      }
+    },
+    {
+      "data": {
+        "id": "demo-chantal-cash",
+        "label": "demo-chantal-cash"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "data": {
+        "id": "demo-chantal-tx",
+        "source": "demo-chantal",
+        "target": "demo-chantal-beneficiary",
+        "tx_id": "demo-chantal-tx",
+        "amount": 1500,
+        "currency": "USD"
+      }
+    },
+    {
+      "data": {
+        "id": "demo-chantal-path-1",
+        "source": "demo-chantal-beneficiary",
+        "target": "demo-chantal-passage",
+        "tx_id": "demo-chantal-path-1",
+        "amount": 1500,
+        "currency": "USD"
+      }
+    },
+    {
+      "data": {
+        "id": "demo-chantal-path-2",
+        "source": "demo-chantal-passage",
+        "target": "demo-chantal-cash",
+        "tx_id": "demo-chantal-path-2",
+        "amount": 1500,
+        "currency": "USD"
+      }
+    }
+  ]
+}

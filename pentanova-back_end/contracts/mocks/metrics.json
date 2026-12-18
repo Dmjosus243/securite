@@ -1,0 +1,11 @@
+{
+  "rounds": [
+    {
+      "round": 1,
+      "recall": 1,
+      "fp_rate": 0,
+      "ttc_s": 1305,
+      "protected_usd": 1500
+    }
+  ]
+}

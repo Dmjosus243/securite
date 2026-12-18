@@ -1,0 +1,50 @@
+{
+  "tx_id": "demo-chantal-tx",
+  "attack_chain": [
+    {
+      "ts": "2026-12-18T01:14:00Z",
+      "event": "Changement de SIM",
+      "cause_of": "Nouvelle session"
+    },
+    {
+      "ts": "2026-12-18T01:31:00Z",
+      "event": "Nouvelle session",
+      "cause_of": "Trois nouveaux bénéficiaires"
+    },
+    {
+      "ts": "2026-12-18T01:33:00Z",
+      "event": "Trois nouveaux bénéficiaires",
+      "cause_of": "Transfert"
+    },
+    {
+      "ts": "2026-12-18T01:35:00Z",
+      "event": "Transfert"
+    }
+  ],
+  "contributions": {
+    "sim_swap_recent": 0.45,
+    "nouvel_appareil": 0.25,
+    "heure_inhabituelle": 0.1
+  },
+  "counterfactual": {
+    "signal": "sim_swap_recent",
+    "new_score": 0.22
+  },
+  "root_cause": "Contrôle renforcé absent après un changement de SIM.",
+  "money_path": [
+    [
+      "demo-chantal"
+    ],
+    [
+      "demo-chantal-beneficiary"
+    ],
+    [
+      "demo-chantal-passage"
+    ],
+    [
+      "demo-chantal-cash"
+    ]
+  ],
+  "narrative": "Un transfert de 1 500 USD a suivi le changement de SIM et la nouvelle session. Le graphe affiche deux mouvements observés après le premier transfert.",
+  "ledger_seq": []
+}
